@@ -1,0 +1,21 @@
+{
+  "algoritmo": "KNN",
+  "parametros": {
+    "n_neighbors": 3,
+    "weights": "uniform",
+    "metric": "minkowski",
+    "padronizacao": "StandardScaler"
+  },
+  "acuracia_teste": 1.0,
+  "f1_teste": 1.0,
+  "f1_cross_validation": 0.9984,
+  "total_de_cedulas": 1372,
+  "arquivo": "modelo_treinado/authentica.joblib",
+  "treinado_em": "29/11/2026 15:07",
+  "referencia_distancias": {
+    "p50": 0.098019,
+    "p90": 0.170475,
+    "total_de_cedulas_de_treino": 1097,
+    "como_foi_calculado": "distância média aos 3 vizinhos, dentro do conjunto de treino (medidas padronizadas)"
+  }
+}

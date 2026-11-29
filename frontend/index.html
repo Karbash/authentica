@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Authentica — Classificador de cédulas</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="topo">
+      <h1>Authentica</h1>
+      <p class="subtitulo">
+        Digite as quatro medidas da cédula para saber se ela é autêntica ou falsa.
+      </p>
+    </header>
+
+    <section class="cartao" aria-labelledby="titulo-medidas">
+      <h2 class="cartao-titulo" id="titulo-medidas">Medidas da cédula</h2>
+
+      <form id="formulario" novalidate>
+        <div class="campos">
+          <div class="campo">
+            <label class="campo-nome" for="variance">Variância</label>
+            <span class="campo-faixa">típico&nbsp;−7,04 a 6,82</span>
+            <input type="number" step="any" id="variance" name="variance"
+                   value="3.6216" inputmode="decimal">
+          </div>
+
+          <div class="campo">
+            <label class="campo-nome" for="skewness">Assimetria</label>
+            <span class="campo-faixa">típico&nbsp;−13,77 a 12,95</span>
+            <input type="number" step="any" id="skewness" name="skewness"
+                   value="8.6661" inputmode="decimal">
+          </div>
+
+          <div class="campo">
+            <label class="campo-nome" for="curtosis">Curtose</label>
+            <span class="campo-faixa">típico&nbsp;−5,29 a 17,93</span>
+            <input type="number" step="any" id="curtosis" name="curtosis"
+                   value="-2.8073" inputmode="decimal">
+          </div>
+
+          <div class="campo">
+            <label class="campo-nome" for="entropy">Entropia</label>
+            <span class="campo-faixa">típico&nbsp;−8,55 a 2,45</span>
+            <input type="number" step="any" id="entropy" name="entropy"
+                   value="-0.44699" inputmode="decimal">
+          </div>
+        </div>
+
+        <div class="acoes">
+          <button type="submit" id="botao">Analisar cédula</button>
+          <p class="exemplos">
+            Preencher com um exemplo:
+            <button type="button" class="link" data-exemplo="autentica">autêntica</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" class="link" data-exemplo="falsa">falsa</button>
+          </p>
+        </div>
+      </form>
+
+      <p id="erro" class="erro escondido" role="alert"></p>
+
+      <div id="resultado" class="resultado escondido" role="status"
+           aria-live="polite" tabindex="-1">
+        <p class="resultado-rotulo">Resultado</p>
+        <p class="resultado-classe" id="resultado-classe"></p>
+        <p class="resultado-confianca" id="resultado-confianca"></p>
+        <p class="resultado-detalhe" id="resultado-detalhe"></p>
+      </div>
+    </section>
+
+    <details class="ajuda">
+      <summary>Como o modelo decide</summary>
+      <p>
+        O modelo compara as quatro medidas com as cédulas que já viu e olha as
+        <strong>três mais parecidas</strong>. Ele informa quantas delas são
+        autênticas e quantas são falsas, além da distância até elas: quanto
+        menor a distância, mais comum é a cédula.
+      </p>
+      <p>
+        Uma cédula muito diferente de todas as conhecidas aparece com
+        <strong>similaridade baixa</strong> — mesmo que a confiança marque 100%.
+        Nesse caso, vale conferir na mão em vez de confiar só na tela.
+      </p>
+
+      <dl class="medidas">
+        <dt>Variância</dt>
+        <dd>O quanto os tons da imagem se afastam do tom médio.</dd>
+        <dt>Assimetria</dt>
+        <dd>Se a imagem pende mais para o lado claro ou para o escuro.</dd>
+        <dt>Curtose</dt>
+        <dd>Se a imagem tem muitos pontos muito claros ou muito escuros.</dd>
+        <dt>Entropia</dt>
+        <dd>Quantidade de detalhe e de desordem na imagem.</dd>
+      </dl>
+    </details>
+
+    <footer class="rodape">
+      <span class="estado" id="estado-api">
+        <span class="bolinha" aria-hidden="true"></span>
+        <span id="estado-api-texto">Verificando a API…</span>
+      </span>
+      <a href="/docs">Documentação da API</a>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
