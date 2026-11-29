@@ -35,7 +35,10 @@ def test_predicao_de_cedula_autentica():
 
     # Os três vizinhos vão junto, para a página de detalhes desenhar o gráfico
     assert len(corpo["vizinhos"]) == 3
-    assert {"variance", "skewness", "classe", "distancia"} <= set(corpo["vizinhos"][0])
+    assert {"classe", "distancia", "componente_1", "componente_2"} <= set(
+        corpo["vizinhos"][0]
+    )
+    assert {"componente_1", "componente_2"} == set(corpo["ponto"])
 
 
 def test_desempenho_traz_a_matriz_do_conjunto_de_teste():
@@ -55,7 +58,8 @@ def test_dados_do_treino_alimentam_o_grafico():
 
     corpo = resposta.json()
     assert len(corpo["pontos"]) == 1097
-    assert set(corpo["pontos"][0]) == {"variance", "skewness", "classe"}
+    assert set(corpo["pontos"][0]) == {"componente_1", "componente_2", "classe"}
+    assert 0.5 < corpo["explicacao"] <= 1
 
 
 def test_pagina_de_desempenho_abre():

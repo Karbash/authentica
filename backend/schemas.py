@@ -28,6 +28,12 @@ class Vizinho(BaseModel):
     skewness: float
     classe: int = Field(description="0 = autêntica, 1 = falsa")
     distancia: float = Field(description="Distância até a cédula consultada")
+    componente_1: float | None = Field(
+        default=None, description="Posição no eixo horizontal do gráfico"
+    )
+    componente_2: float | None = Field(
+        default=None, description="Posição no eixo vertical do gráfico"
+    )
 
 
 class PredicaoSaida(BaseModel):
@@ -64,4 +70,9 @@ class PredicaoSaida(BaseModel):
     vizinhos: list[Vizinho] = Field(
         default_factory=list,
         description="As cédulas mais parecidas, para desenhar no gráfico",
+    )
+    ponto: dict | None = Field(
+        default=None,
+        description="Posição da cédula consultada no plano do gráfico",
+        examples=[{"componente_1": 0.51, "componente_2": -0.12}],
     )

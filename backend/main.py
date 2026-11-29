@@ -12,7 +12,13 @@ from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.dados import carregar_treino, desempenho, pontos_do_treino
+from backend.dados import (
+    carregar_treino,
+    desempenho,
+    pontos_do_treino,
+    projetar,
+    resumo_da_projecao,
+)
 from backend.modelo import ARQUIVO_INFO, ClassificadorCedulas
 from backend.schemas import CedulaEntrada, PredicaoSaida
 
@@ -60,10 +66,11 @@ def desempenho_do_modelo() -> dict:
 
 @app.get("/api/dados", tags=["Modelo"])
 def dados_do_treino() -> dict:
-    """Pontos do treino para desenhar o gráfico da página de desempenho."""
+    """Pontos do treino no plano do gráfico da página de desempenho."""
+    classificador = obter_classificador()
     return {
-        "eixos": ["variance", "skewness"],
-        "pontos": pontos_do_treino(),
+        **resumo_da_projecao(classificador.modelo),
+        "pontos": pontos_do_treino(classificador.modelo),
     }
 
 
@@ -73,8 +80,17 @@ def prever_cedula(
     classificador: ClassificadorCedulas = Depends(obter_classificador),
 ) -> PredicaoSaida:
     """Recebe as medidas de uma cédula e devolve se ela é autêntica ou falsa."""
-    analise = classificador.classificar(cedula.model_dump())
+    medidas = cedula.model_dump()
+    analise = classificador.classificar(medidas)
     analise["confianca"] = round(analise["confianca"], 4)
+
+    # leva a cédula e os vizinhos para o plano do gráfico
+    analise["ponto"] = projetar(classificador.modelo, medidas)
+    analise["vizinhos"] = [
+        {**vizinho, **projetar(classificador.modelo, vizinho)}
+        for vizinho in analise.get("vizinhos", [])
+    ]
+
     return PredicaoSaida(**analise)
 
 

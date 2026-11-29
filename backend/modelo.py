@@ -102,6 +102,8 @@ class ClassificadorCedulas:
                 {
                     "variance": round(float(linha["variance"]), 3),
                     "skewness": round(float(linha["skewness"]), 3),
+                    "curtosis": round(float(linha["curtosis"]), 3),
+                    "entropy": round(float(linha["entropy"]), 3),
                     "classe": int(linha["class"]),
                     "distancia": round(float(distancia), 4),
                 }

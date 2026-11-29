@@ -33,8 +33,11 @@
         Onde a cédula cai entre as conhecidas
       </h2>
       <p class="legenda">
-        Cada ponto é uma cédula do treino. As linhas ligam a sua cédula às três
-        mais parecidas — as mesmas que o modelo usou para responder.
+        Cada ponto é uma cédula do treino. Neste plano,
+        <span id="explicacao-plano">os dois eixos resumem as quatro medidas</span>,
+        na mesma escala que o modelo usa para comparar — por isso os vizinhos
+        aparecem perto uns dos outros. As linhas ligam a sua cédula às três mais
+        parecidas.
       </p>
 
       <div class="grafico-controles" role="group" aria-label="Controles do gráfico">
@@ -82,8 +85,10 @@
       <h2 class="cartao-titulo" id="titulo-modelo">O modelo em uso</h2>
       <dl class="dados-modelo" id="dados-modelo"></dl>
       <p class="legenda">
-        O gráfico acima usa duas das quatro medidas (variância e assimetria) para
-        caber na tela; o modelo decide com as quatro.
+        O modelo compara as quatro medidas ao mesmo tempo. Como a tela tem duas
+        dimensões, o gráfico mostra cada cédula em duas componentes que resumem
+        essas quatro medidas — a distância no desenho acompanha de perto a
+        distância que o KNN usou.
       </p>
     </section>
 

@@ -52,7 +52,7 @@ async function iniciar() {
     return;
   }
 
-  prepararGrafico(dados.pontos, analise);
+  prepararGrafico(dados.pontos, analise, dados);
   mostrarMatriz(info);
   mostrarModelo(info);
 }
@@ -132,15 +132,23 @@ function mostrarVizinhos(analise) {
 
 /* ---------- Gráfico com zoom ---------- */
 
-function prepararGrafico(pontos, analise) {
+function prepararGrafico(pontos, analise, dados) {
   grafico.svg = document.getElementById("grafico");
   grafico.pontos = pontos;
   grafico.consulta = analise?.medidas ?? null;
+  grafico.pontoDaConsulta = analise?.predicao?.ponto ?? null;
   grafico.vizinhos = analise?.predicao?.vizinhos ?? [];
   grafico.predicao = analise?.predicao ?? null;
 
-  const xs = pontos.map((p) => p.variance);
-  const ys = pontos.map((p) => p.skewness);
+  const explicacao = document.getElementById("explicacao-plano");
+  if (explicacao && dados?.explicacao) {
+    explicacao.textContent = `os dois eixos resumem ${(dados.explicacao * 100)
+      .toFixed(1)
+      .replace(".", ",")}% da variação das quatro medidas`;
+  }
+
+  const xs = pontos.map((p) => p.componente_1);
+  const ys = pontos.map((p) => p.componente_2);
 
   // faixa real das cédulas conhecidas (os eixos não se esticam para fora dela)
   grafico.extremosDaBase = {
@@ -161,11 +169,12 @@ function prepararGrafico(pontos, analise) {
     yMax: base.yMax + folgaY,
   };
 
-  grafico.foraDaFaixa = grafico.consulta
-    ? grafico.consulta.variance < base.xMin ||
-      grafico.consulta.variance > base.xMax ||
-      grafico.consulta.skewness < base.yMin ||
-      grafico.consulta.skewness > base.yMax
+  const ponto = grafico.pontoDaConsulta;
+  grafico.foraDaFaixa = ponto
+    ? ponto.componente_1 < base.xMin ||
+      ponto.componente_1 > base.xMax ||
+      ponto.componente_2 < base.yMin ||
+      ponto.componente_2 > base.yMax
     : false;
 
   // Aproxima na consulta só quando ela é parecida com as conhecidas; se for
@@ -197,13 +206,10 @@ function mostrarAviso() {
   }
 
   if (grafico.foraDaFaixa) {
-    const { variance, skewness } = grafico.consulta;
     aviso.innerHTML =
-      `Esta cédula tem variância ${formatarNumero(variance)} e assimetria ` +
-      `${formatarNumero(skewness)}. As cédulas conhecidas vão de ` +
-      `${formatarNumero(base.xMin)} a ${formatarNumero(base.xMax)} em variância e de ` +
-      `${formatarNumero(base.yMin)} a ${formatarNumero(base.yMax)} em assimetria, ` +
-      `por isso o marcador aparece na borda.`;
+      `Esta cédula está fora da área coberta pelas cédulas conhecidas no gráfico, ` +
+      `por isso o marcador aparece na borda. Use <strong>Minha cédula</strong> ` +
+      `para ver a posição dela em relação aos vizinhos.`;
     aviso.classList.remove("escondido");
     return;
   }
@@ -212,8 +218,8 @@ function mostrarAviso() {
     const vizinho = predicao.vizinhos?.[0];
     aviso.innerHTML =
       `Esta cédula está longe das conhecidas: a mais parecida está a ` +
-      `${formatarNumero(vizinho?.distancia ?? 0)} de distância ` +
-      `(similaridade baixa). O gráfico fica na escala completa para a base ` +
+      `${formatarNumero(vizinho?.distancia ?? 0)} de distância medida com as ` +
+      `quatro medidas (similaridade baixa). O gráfico fica na escala completa para a base ` +
       `não virar uma faixa fina — use <strong>Minha cédula</strong> para ` +
       `aproximar nos vizinhos.`;
     aviso.classList.remove("escondido");
@@ -241,9 +247,9 @@ function definirDimensoes() {
 }
 
 function vistaNosVizinhos() {
-  const pontosDaVista = [grafico.consulta, ...grafico.vizinhos].filter(Boolean);
-  const xs = pontosDaVista.map((p) => p.variance);
-  const ys = pontosDaVista.map((p) => p.skewness);
+  const pontosDaVista = [grafico.pontoDaConsulta, ...grafico.vizinhos].filter(Boolean);
+  const xs = pontosDaVista.map((p) => p.componente_1);
+  const ys = pontosDaVista.map((p) => p.componente_2);
 
   const base = grafico.extremosDaBase;
   const larguraBase = base.xMax - base.xMin;
@@ -265,7 +271,8 @@ function vistaNosVizinhos() {
 }
 
 function desenharGrafico() {
-  const { svg, pontos, vizinhos, vista, consulta, largura, altura, margem } = grafico;
+  const { svg, pontos, vizinhos, vista, largura, altura, margem } = grafico;
+  const consulta = grafico.pontoDaConsulta;
 
   const larguraUtil = largura - margem.esquerda - margem.direita;
   const alturaUtil = altura - margem.topo - margem.baixo;
@@ -305,13 +312,13 @@ function desenharGrafico() {
   // cédulas do treino
   const raio = largura < 560 ? 3.4 : 3;
   pontos.forEach((ponto) => {
-    if (!visivel(ponto.variance, ponto.skewness)) {
+    if (!visivel(ponto.componente_1, ponto.componente_2)) {
       return;
     }
     const cor = ponto.classe === 0 ? CORES.autentica : CORES.falsa;
     partes.push(
-      `<circle cx="${escalaX(ponto.variance).toFixed(1)}" cy="${escalaY(
-        ponto.skewness,
+      `<circle cx="${escalaX(ponto.componente_1).toFixed(1)}" cy="${escalaY(
+        ponto.componente_2,
       ).toFixed(1)}" r="${raio}" fill="${cor}" fill-opacity="0.5" />`,
     );
   });
@@ -324,11 +331,11 @@ function desenharGrafico() {
     const limite = 10;
     posicaoConsulta = {
       x: Math.min(
-        Math.max(escalaX(consulta.variance), margem.esquerda + limite),
+        Math.max(escalaX(consulta.componente_1), margem.esquerda + limite),
         largura - margem.direita - limite,
       ),
       y: Math.min(
-        Math.max(escalaY(consulta.skewness), margem.topo + limite),
+        Math.max(escalaY(consulta.componente_2), margem.topo + limite),
         altura - margem.baixo - limite,
       ),
     };
@@ -338,8 +345,8 @@ function desenharGrafico() {
     vizinhos.forEach((vizinho) => {
       partes.push(
         `<line x1="${posicaoConsulta.x.toFixed(1)}" y1="${posicaoConsulta.y.toFixed(1)}"
-          x2="${escalaX(vizinho.variance).toFixed(1)}" y2="${escalaY(
-            vizinho.skewness,
+          x2="${escalaX(vizinho.componente_1).toFixed(1)}" y2="${escalaY(
+            vizinho.componente_2,
           ).toFixed(1)}" stroke="${CORES.consulta}" stroke-opacity="0.4"
           stroke-dasharray="4 4" />`,
       );
@@ -348,8 +355,8 @@ function desenharGrafico() {
     vizinhos.forEach((vizinho) => {
       const cor = vizinho.classe === 0 ? CORES.autentica : CORES.falsa;
       partes.push(
-        `<circle cx="${escalaX(vizinho.variance).toFixed(1)}" cy="${escalaY(
-          vizinho.skewness,
+        `<circle cx="${escalaX(vizinho.componente_1).toFixed(1)}" cy="${escalaY(
+          vizinho.componente_2,
         ).toFixed(1)}" r="${raio + 3.5}" fill="#fff" stroke="${cor}" stroke-width="2.5" />`,
       );
     });
@@ -375,10 +382,10 @@ function desenharGrafico() {
 
   partes.push(
     `<text x="${largura / 2}" y="${altura - 8}" text-anchor="middle"
-      font-size="${largura < 560 ? 10 : 12}" fill="${CORES.texto}">Variância</text>`,
+      font-size="${largura < 560 ? 10 : 12}" fill="${CORES.texto}">Componente 1</text>`,
     `<text x="14" y="${altura / 2}" text-anchor="middle"
       font-size="${largura < 560 ? 10 : 12}" fill="${CORES.texto}"
-      transform="rotate(-90 14 ${altura / 2})">Assimetria</text>`,
+      transform="rotate(-90 14 ${altura / 2})">Componente 2</text>`,
   );
 
   svg.innerHTML = partes.join("");
