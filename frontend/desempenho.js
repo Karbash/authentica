@@ -34,7 +34,7 @@ iniciar();
 async function iniciar() {
   verificarEstadoDaApi();
 
-  const analise = lerAnaliseDaSessao();
+  const analise = await garantirAnaliseAtualizada(lerAnaliseDaSessao());
   mostrarConsulta(analise);
   mostrarVizinhos(analise);
 
@@ -57,12 +57,42 @@ async function iniciar() {
   mostrarModelo(info);
 }
 
-async function buscarJson(caminho) {
-  const resposta = await fetch(caminho);
+async function buscarJson(caminho, opcoes = {}) {
+  const resposta = await fetch(caminho, opcoes);
   if (!resposta.ok) {
     throw new Error(`A API respondeu ${resposta.status} em ${caminho}`);
   }
   return resposta.json();
+}
+
+// A análise guardada na sessão pode ser de antes de o gráfico existir, ou de
+// uma versão anterior da API. Nesse caso o servidor calcula de novo.
+async function garantirAnaliseAtualizada(analise) {
+  if (!analise?.medidas) {
+    return analise;
+  }
+
+  const predicao = analise.predicao ?? {};
+  const vizinhos = predicao.vizinhos ?? [];
+  const temCoordenadas =
+    predicao.ponto &&
+    vizinhos.length > 0 &&
+    vizinhos.every((vizinho) => vizinho.componente_1 !== undefined);
+
+  if (temCoordenadas) {
+    return analise;
+  }
+
+  try {
+    const nova = await buscarJson("/api/predicoes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(analise.medidas),
+    });
+    return { ...analise, predicao: nova };
+  } catch {
+    return analise;
+  }
 }
 
 function lerAnaliseDaSessao() {
