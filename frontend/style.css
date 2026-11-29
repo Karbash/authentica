@@ -336,6 +336,288 @@ button.link:hover {
   display: none;
 }
 
+/* Página de desempenho */
+
+.pagina.larga {
+  max-width: 880px;
+}
+
+.voltar {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: 0.85rem;
+  color: var(--principal);
+  text-decoration: none;
+}
+
+.voltar:hover {
+  text-decoration: underline;
+}
+
+.resultado-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--principal);
+  text-decoration: none;
+}
+
+.resultado-link:hover {
+  text-decoration: underline;
+}
+
+.consulta-resumo {
+  margin: 0 0 18px;
+  font-size: 1rem;
+}
+
+.dados-modelo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 28px;
+  margin: 0;
+}
+
+.dados-modelo > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--borda);
+  font-size: 0.85rem;
+}
+
+.dados-modelo dt {
+  color: var(--texto-suave);
+}
+
+.dados-modelo dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.legenda {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--texto-suave);
+}
+
+.grafico-controles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.controle {
+  padding: 6px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: #fbfcfb;
+  color: var(--texto);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  min-width: 38px;
+}
+
+.controle:hover {
+  background: #eef3ef;
+  color: var(--principal-escuro);
+}
+
+.controles-dica {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+}
+
+.figura {
+  margin: 14px 0 0;
+}
+
+.vizinhos {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+
+.vizinhos-titulo {
+  margin: 0 0 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.vizinhos ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.vizinhos li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vizinho-distancia {
+  margin-left: auto;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.marca {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.marca.autentica {
+  background: var(--autentica);
+}
+
+.marca.falsa {
+  background: var(--falsa);
+}
+
+.figura {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.figura svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+/* os textos do gráfico não podem ser selecionados no arrasto do zoom */
+.figura svg text {
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+.figura svg:active {
+  cursor: grabbing;
+}
+
+.chave {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+}
+
+.chave::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cor);
+}
+
+.chave-consulta::before {
+  border-radius: 2px;
+  background: #fff;
+  border: 2px solid var(--consulta, #1b2622);
+}
+
+.matriz-area {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.matriz {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.matriz th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  text-align: center;
+  padding: 4px 8px;
+}
+
+.matriz thead th {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+}
+
+.matriz tbody th {
+  text-align: right;
+  padding-right: 10px;
+}
+
+.matriz td {
+  min-width: 96px;
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.matriz thead td {
+  padding: 0;
+}
+
+.matriz td.vazia {
+  background: #f4f6f4;
+  color: var(--texto-suave);
+  font-weight: 400;
+}
+
+.estatisticas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.estatistica {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.estatistica-nome {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+}
+
+.estatistica-valor {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--principal);
+}
+
+.estatistica-nota {
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+
 /* Telas estreitas */
 
 @media (max-width: 520px) {

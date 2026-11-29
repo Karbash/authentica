@@ -56,7 +56,9 @@ formulario.addEventListener("submit", async (evento) => {
       throw new Error(`A API respondeu com erro ${resposta.status}. Tente de novo.`);
     }
 
-    mostrarResultado(await resposta.json());
+    const predicao = await resposta.json();
+    guardarParaDetalhes(medidas, predicao);
+    mostrarResultado(predicao);
   } catch (falha) {
     mostrarErro(mensagemDeFalha(falha));
   } finally {
@@ -138,6 +140,18 @@ function mostrarResultado(predicao) {
 
 function esconderResultado() {
   resultado.classList.add("escondido");
+}
+
+// Guarda a última análise para a página "Como o modelo decidiu"
+function guardarParaDetalhes(medidas, predicao) {
+  try {
+    sessionStorage.setItem(
+      "authentica:ultima-analise",
+      JSON.stringify({ medidas, predicao }),
+    );
+  } catch {
+    // Se o navegador bloquear o armazenamento, a página de detalhes abre sem a consulta
+  }
 }
 
 // Explica em que o modelo se apoiou, não só o número final

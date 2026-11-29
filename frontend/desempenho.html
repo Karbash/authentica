@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Como o modelo decidiu — Authentica</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="pagina larga">
+    <a class="voltar" href="/">← Voltar para a análise</a>
+
+    <header class="topo">
+      <h1>Como o modelo decidiu</h1>
+      <p class="subtitulo">
+        O que o classificador comparou para responder, e como ele se sai nas
+        cédulas que ficaram separadas para teste.
+      </p>
+    </header>
+
+    <section class="cartao" aria-labelledby="titulo-consulta">
+      <h2 class="cartao-titulo" id="titulo-consulta">Sua consulta</h2>
+      <p class="consulta-resumo" id="consulta-resumo">Carregando…</p>
+      <dl class="dados-modelo" id="consulta-medidas"></dl>
+      <p class="legenda escondido" id="consulta-vazia">
+        Nenhuma cédula foi analisada nesta sessão.
+        <a href="/">Analisar uma cédula</a>
+      </p>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-grafico">
+      <h2 class="cartao-titulo" id="titulo-grafico">
+        Onde a cédula cai entre as conhecidas
+      </h2>
+      <p class="legenda">
+        Cada ponto é uma cédula do treino. As linhas ligam a sua cédula às três
+        mais parecidas — as mesmas que o modelo usou para responder.
+      </p>
+
+      <div class="grafico-controles" role="group" aria-label="Controles do gráfico">
+        <button type="button" class="controle" id="zoom-menos" aria-label="Diminuir zoom">−</button>
+        <button type="button" class="controle" id="zoom-mais" aria-label="Aumentar zoom">+</button>
+        <button type="button" class="controle" id="zoom-tudo">Ver tudo</button>
+        <span class="controles-dica">roda do mouse ou arraste para andar</span>
+      </div>
+
+      <figure class="figura">
+        <svg id="grafico" viewBox="0 0 720 420" role="img"
+             aria-label="Gráfico de variância por assimetria com as cédulas do treino,
+                         a cédula consultada e seus três vizinhos mais próximos">
+        </svg>
+        <figcaption class="legenda" id="legenda-grafico"></figcaption>
+      </figure>
+
+      <div class="vizinhos escondido" id="vizinhos"></div>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-matriz">
+      <h2 class="cartao-titulo" id="titulo-matriz">
+        Acertos e erros nas cédulas de teste
+      </h2>
+      <p class="legenda" id="resumo-teste"></p>
+      <div class="matriz-area">
+        <table class="matriz" id="matriz">
+          <caption class="escondido">
+            Matriz de confusão: linhas são a classe real, colunas a prevista
+          </caption>
+        </table>
+      </div>
+      <div class="estatisticas" id="estatisticas"></div>
+      <p class="legenda">
+        A diagonal são os acertos. O caso que preocupa é a cédula <strong>falsa
+        classificada como autêntica</strong> (canto inferior esquerdo): uma
+        falsificação que passaria pela conferência.
+      </p>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-modelo">
+      <h2 class="cartao-titulo" id="titulo-modelo">O modelo em uso</h2>
+      <dl class="dados-modelo" id="dados-modelo"></dl>
+      <p class="legenda">
+        O gráfico acima usa duas das quatro medidas (variância e assimetria) para
+        caber na tela; o modelo decide com as quatro.
+      </p>
+    </section>
+
+    <footer class="rodape">
+      <span class="estado" id="estado-api">
+        <span class="bolinha" aria-hidden="true"></span>
+        <span id="estado-api-texto">Verificando a API…</span>
+      </span>
+      <a href="/docs">Documentação da API</a>
+    </footer>
+  </main>
+
+  <script src="desempenho.js"></script>
+</body>
+</html>

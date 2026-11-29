@@ -9,8 +9,10 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend.dados import carregar_treino, desempenho, pontos_do_treino
 from backend.modelo import ARQUIVO_INFO, ClassificadorCedulas
 from backend.schemas import CedulaEntrada, PredicaoSaida
 
@@ -26,7 +28,7 @@ app = FastAPI(
 @lru_cache
 def obter_classificador() -> ClassificadorCedulas:
     """Carrega o modelo só uma vez e reaproveita nas próximas requisições."""
-    return ClassificadorCedulas()
+    return ClassificadorCedulas(treino=carregar_treino())
 
 
 @app.get("/api/health", tags=["Sistema"])
@@ -46,6 +48,25 @@ def informacoes_do_modelo() -> dict:
     return info
 
 
+@app.get("/api/desempenho", tags=["Modelo"])
+def desempenho_do_modelo() -> dict:
+    """Matriz de confusão e métricas no conjunto de teste."""
+    classificador = obter_classificador()
+    resultado = desempenho(classificador.modelo)
+    resultado["algoritmo"] = classificador.algoritmo
+    resultado["parametros"] = informacoes_do_modelo().get("parametros", {})
+    return resultado
+
+
+@app.get("/api/dados", tags=["Modelo"])
+def dados_do_treino() -> dict:
+    """Pontos do treino para desenhar o gráfico da página de desempenho."""
+    return {
+        "eixos": ["variance", "skewness"],
+        "pontos": pontos_do_treino(),
+    }
+
+
 @app.post("/api/predicoes", response_model=PredicaoSaida, tags=["Predição"])
 def prever_cedula(
     cedula: CedulaEntrada,
@@ -55,6 +76,12 @@ def prever_cedula(
     analise = classificador.classificar(cedula.model_dump())
     analise["confianca"] = round(analise["confianca"], 4)
     return PredicaoSaida(**analise)
+
+
+@app.get("/desempenho", include_in_schema=False)
+def pagina_de_desempenho() -> FileResponse:
+    """Página que mostra como o modelo decidiu e o desempenho no teste."""
+    return FileResponse(PASTA_FRONTEND / "desempenho.html")
 
 
 # O front-end (HTML, CSS e JavaScript) é servido pela própria API

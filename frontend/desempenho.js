@@ -1,0 +1,522 @@
+// Página que explica a decisão do modelo: vizinhos, matriz de confusão e dados do treino
+
+const CHAVE_DA_SESSAO = "authentica:ultima-analise";
+
+const CORES = {
+  autentica: "#1c6b54",
+  falsa: "#a8392e",
+  consulta: "#1b2622",
+  grade: "#e4e9e5",
+  texto: "#5b6b64",
+};
+
+const MEDIDAS = [
+  ["variance", "Variância"],
+  ["skewness", "Assimetria"],
+  ["curtosis", "Curtose"],
+  ["entropy", "Entropia"],
+];
+
+const grafico = {
+  svg: null,
+  pontos: [],
+  consulta: null,
+  vizinhos: [],
+  limites: null, // área de todos os dados
+  vista: null, // área mostrada agora
+  largura: 720,
+  altura: 420,
+  margem: { topo: 18, direita: 20, baixo: 48, esquerda: 64 },
+};
+
+iniciar();
+
+async function iniciar() {
+  verificarEstadoDaApi();
+
+  const analise = lerAnaliseDaSessao();
+  mostrarConsulta(analise);
+  mostrarVizinhos(analise);
+
+  let dados;
+  let info;
+
+  try {
+    [dados, info] = await Promise.all([
+      buscarJson("/api/dados"),
+      buscarJson("/api/desempenho"),
+    ]);
+  } catch {
+    document.getElementById("consulta-resumo").textContent =
+      "Não foi possível carregar os dados do modelo. Confira se a API está no ar.";
+    return;
+  }
+
+  prepararGrafico(dados.pontos, analise);
+  mostrarMatriz(info);
+  mostrarModelo(info);
+}
+
+async function buscarJson(caminho) {
+  const resposta = await fetch(caminho);
+  if (!resposta.ok) {
+    throw new Error(`A API respondeu ${resposta.status} em ${caminho}`);
+  }
+  return resposta.json();
+}
+
+function lerAnaliseDaSessao() {
+  try {
+    const guardado = sessionStorage.getItem(CHAVE_DA_SESSAO);
+    return guardado ? JSON.parse(guardado) : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Sua consulta ---------- */
+
+function mostrarConsulta(analise) {
+  const resumo = document.getElementById("consulta-resumo");
+  const medidas = document.getElementById("consulta-medidas");
+  const vazia = document.getElementById("consulta-vazia");
+
+  if (!analise || !analise.predicao) {
+    resumo.classList.add("escondido");
+    vazia.classList.remove("escondido");
+    medidas.classList.add("escondido");
+    return;
+  }
+
+  const { predicao, medidas: valores } = analise;
+  const total = predicao.vizinhos_autenticas + predicao.vizinhos_falsas;
+
+  resumo.innerHTML =
+    `<strong>${predicao.classificacao}</strong> · ` +
+    `${predicao.vizinhos_falsas} de ${total} vizinhos são falsas · ` +
+    `similaridade ${predicao.similaridade ?? "—"}`;
+
+  medidas.innerHTML = MEDIDAS.map(
+    ([campo, nome]) =>
+      `<div><dt>${nome}</dt><dd>${formatarNumero(valores[campo])}</dd></div>`,
+  ).join("");
+}
+
+function mostrarVizinhos(analise) {
+  const lista = document.getElementById("vizinhos");
+  const vizinhos = analise?.predicao?.vizinhos ?? [];
+
+  if (vizinhos.length === 0) {
+    lista.classList.add("escondido");
+    return;
+  }
+
+  const itens = vizinhos
+    .map((vizinho) => {
+      const nome = vizinho.classe === 0 ? "autêntica" : "falsa";
+      const cor = vizinho.classe === 0 ? "autentica" : "falsa";
+      return `<li>
+        <span class="marca ${cor}" aria-hidden="true"></span>
+        Cédula <strong>${nome}</strong>
+        <span class="vizinho-distancia">distância ${formatarNumero(
+          vizinho.distancia,
+        )}</span>
+      </li>`;
+    })
+    .join("");
+
+  lista.innerHTML = `<p class="vizinhos-titulo">As três mais parecidas do treino</p>
+    <ul>${itens}</ul>`;
+  lista.classList.remove("escondido");
+}
+
+/* ---------- Gráfico com zoom ---------- */
+
+function prepararGrafico(pontos, analise) {
+  grafico.svg = document.getElementById("grafico");
+  grafico.pontos = pontos;
+  grafico.consulta = analise?.medidas ?? null;
+  grafico.vizinhos = analise?.predicao?.vizinhos ?? [];
+
+  const xs = pontos.map((p) => p.variance);
+  const ys = pontos.map((p) => p.skewness);
+
+  if (grafico.consulta) {
+    xs.push(grafico.consulta.variance);
+    ys.push(grafico.consulta.skewness);
+  }
+
+  const folgaX = (Math.max(...xs) - Math.min(...xs)) * 0.05 || 1;
+  const folgaY = (Math.max(...ys) - Math.min(...ys)) * 0.05 || 1;
+
+  grafico.limites = {
+    xMin: Math.min(...xs) - folgaX,
+    xMax: Math.max(...xs) + folgaX,
+    yMin: Math.min(...ys) - folgaY,
+    yMax: Math.max(...ys) + folgaY,
+  };
+
+  // Abre já aproximada na consulta e nos vizinhos, que é o que interessa mostrar
+  grafico.vista =
+    grafico.vizinhos.length > 0 ? vistaNosVizinhos() : { ...grafico.limites };
+
+  definirDimensoes();
+  ligarControles();
+  desenharGrafico();
+}
+
+// Deixa o gráfico mais alto no celular, onde a largura é pouca
+function definirDimensoes() {
+  const larguraDisponivel = grafico.svg.parentElement.clientWidth || 720;
+
+  if (larguraDisponivel < 560) {
+    grafico.largura = 380;
+    grafico.altura = 380;
+    grafico.margem = { topo: 16, direita: 14, baixo: 44, esquerda: 52 };
+  } else {
+    grafico.largura = 720;
+    grafico.altura = 420;
+    grafico.margem = { topo: 18, direita: 20, baixo: 48, esquerda: 64 };
+  }
+
+  grafico.svg.setAttribute("viewBox", `0 0 ${grafico.largura} ${grafico.altura}`);
+}
+
+function vistaNosVizinhos() {
+  const pontosDaVista = [grafico.consulta, ...grafico.vizinhos].filter(Boolean);
+  const xs = pontosDaVista.map((p) => p.variance);
+  const ys = pontosDaVista.map((p) => p.skewness);
+
+  // largura mínima para não virar um zoom exagerado quando tudo está no mesmo ponto
+  const largura = Math.max((Math.max(...xs) - Math.min(...xs)) * 1.2, 1.2);
+  const altura = Math.max((Math.max(...ys) - Math.min(...ys)) * 2.2, 1.2);
+  const centroX = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const centroY = (Math.max(...ys) + Math.min(...ys)) / 2;
+
+  return {
+    xMin: centroX - largura,
+    xMax: centroX + largura,
+    yMin: centroY - altura,
+    yMax: centroY + altura,
+  };
+}
+
+function desenharGrafico() {
+  const { svg, pontos, vizinhos, vista, consulta, largura, altura, margem } = grafico;
+
+  const larguraUtil = largura - margem.esquerda - margem.direita;
+  const alturaUtil = altura - margem.topo - margem.baixo;
+
+  const escalaX = (valor) =>
+    margem.esquerda + ((valor - vista.xMin) / (vista.xMax - vista.xMin)) * larguraUtil;
+
+  const escalaY = (valor) =>
+    altura - margem.baixo - ((valor - vista.yMin) / (vista.yMax - vista.yMin)) * alturaUtil;
+
+  const visivel = (x, y) =>
+    x >= vista.xMin && x <= vista.xMax && y >= vista.yMin && y <= vista.yMax;
+
+  const partes = [];
+
+  // grade e valores dos eixos
+  for (let passo = 0; passo <= 4; passo += 1) {
+    const valorX = vista.xMin + (passo / 4) * (vista.xMax - vista.xMin);
+    const x = escalaX(valorX);
+    partes.push(
+      `<line x1="${x}" y1="${margem.topo}" x2="${x}" y2="${altura - margem.baixo}"
+        stroke="${CORES.grade}" />`,
+      `<text x="${x}" y="${altura - margem.baixo + 17}" text-anchor="middle"
+        font-size="${largura < 560 ? 9 : 11}" fill="${CORES.texto}">${numeroCurto(valorX)}</text>`,
+    );
+
+    const valorY = vista.yMin + (passo / 4) * (vista.yMax - vista.yMin);
+    const y = escalaY(valorY);
+    partes.push(
+      `<line x1="${margem.esquerda}" y1="${y}" x2="${largura - margem.direita}" y2="${y}"
+        stroke="${CORES.grade}" />`,
+      `<text x="${margem.esquerda - 8}" y="${y + 4}" text-anchor="end"
+        font-size="${largura < 560 ? 9 : 11}" fill="${CORES.texto}">${numeroCurto(valorY)}</text>`,
+    );
+  }
+
+  // cédulas do treino
+  const raio = largura < 560 ? 3.4 : 3;
+  pontos.forEach((ponto) => {
+    if (!visivel(ponto.variance, ponto.skewness)) {
+      return;
+    }
+    const cor = ponto.classe === 0 ? CORES.autentica : CORES.falsa;
+    partes.push(
+      `<circle cx="${escalaX(ponto.variance).toFixed(1)}" cy="${escalaY(
+        ponto.skewness,
+      ).toFixed(1)}" r="${raio}" fill="${cor}" fill-opacity="0.5" />`,
+    );
+  });
+
+  // linhas e vizinhos
+  const posicaoConsulta = consulta
+    ? { x: escalaX(consulta.variance), y: escalaY(consulta.skewness) }
+    : null;
+
+  if (posicaoConsulta) {
+    vizinhos.forEach((vizinho) => {
+      partes.push(
+        `<line x1="${posicaoConsulta.x.toFixed(1)}" y1="${posicaoConsulta.y.toFixed(1)}"
+          x2="${escalaX(vizinho.variance).toFixed(1)}" y2="${escalaY(
+            vizinho.skewness,
+          ).toFixed(1)}" stroke="${CORES.consulta}" stroke-opacity="0.4"
+          stroke-dasharray="4 4" />`,
+      );
+    });
+
+    vizinhos.forEach((vizinho) => {
+      const cor = vizinho.classe === 0 ? CORES.autentica : CORES.falsa;
+      partes.push(
+        `<circle cx="${escalaX(vizinho.variance).toFixed(1)}" cy="${escalaY(
+          vizinho.skewness,
+        ).toFixed(1)}" r="${raio + 3.5}" fill="#fff" stroke="${cor}" stroke-width="2.5" />`,
+      );
+    });
+
+    const raioDiamante = largura < 560 ? 12 : 10;
+    partes.push(
+      `<path d="M ${posicaoConsulta.x} ${posicaoConsulta.y - raioDiamante}
+        L ${posicaoConsulta.x + raioDiamante} ${posicaoConsulta.y}
+        L ${posicaoConsulta.x} ${posicaoConsulta.y + raioDiamante}
+        L ${posicaoConsulta.x - raioDiamante} ${posicaoConsulta.y} Z"
+        fill="#ffffff" stroke="${CORES.consulta}" stroke-width="2.5" />`,
+    );
+  }
+
+  partes.push(
+    `<text x="${largura / 2}" y="${altura - 8}" text-anchor="middle"
+      font-size="${largura < 560 ? 10 : 12}" fill="${CORES.texto}">Variância</text>`,
+    `<text x="14" y="${altura / 2}" text-anchor="middle"
+      font-size="${largura < 560 ? 10 : 12}" fill="${CORES.texto}"
+      transform="rotate(-90 14 ${altura / 2})">Assimetria</text>`,
+  );
+
+  svg.innerHTML = partes.join("");
+
+  document.getElementById("legenda-grafico").innerHTML =
+    `<span class="chave" style="--cor:${CORES.autentica}">cédula autêntica</span>
+     <span class="chave" style="--cor:${CORES.falsa}">cédula falsa</span>
+     ${posicaoConsulta ? '<span class="chave chave-consulta">sua cédula</span>' : ""}`;
+}
+
+function numeroCurto(valor) {
+  return valor.toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+}
+
+/* ---------- Zoom e arrasto ---------- */
+
+function ligarControles() {
+  const svg = grafico.svg;
+
+  document.getElementById("zoom-mais").addEventListener("click", () => aplicarZoom(0.7));
+  document.getElementById("zoom-menos").addEventListener("click", () => aplicarZoom(1 / 0.7));
+  document.getElementById("zoom-tudo").addEventListener("click", () => {
+    grafico.vista = { ...grafico.limites };
+    desenharGrafico();
+  });
+
+  svg.addEventListener(
+    "wheel",
+    (evento) => {
+      evento.preventDefault();
+      aplicarZoom(evento.deltaY < 0 ? 0.85 : 1 / 0.85, posicaoNoGrafico(evento));
+    },
+    { passive: false },
+  );
+
+  let arrastando = null;
+
+  svg.addEventListener("pointerdown", (evento) => {
+    // sem isto o navegador começa a selecionar os textos do gráfico ao arrastar
+    evento.preventDefault();
+    arrastando = { x: evento.clientX, y: evento.clientY };
+    svg.setPointerCapture(evento.pointerId);
+  });
+
+  svg.addEventListener("pointermove", (evento) => {
+    if (!arrastando) {
+      return;
+    }
+
+    const caixa = svg.getBoundingClientRect();
+    const { margem, largura, altura } = grafico;
+    const passoX = (grafico.vista.xMax - grafico.vista.xMin) / (largura - margem.esquerda - margem.direita);
+    const passoY = (grafico.vista.yMax - grafico.vista.yMin) / (altura - margem.topo - margem.baixo);
+
+    const deslocamentoX = ((evento.clientX - arrastando.x) / caixa.width) * largura * passoX;
+    const deslocamentoY = ((evento.clientY - arrastando.y) / caixa.height) * altura * passoY;
+
+    grafico.vista = {
+      xMin: grafico.vista.xMin - deslocamentoX,
+      xMax: grafico.vista.xMax - deslocamentoX,
+      yMin: grafico.vista.yMin + deslocamentoY,
+      yMax: grafico.vista.yMax + deslocamentoY,
+    };
+
+    arrastando = { x: evento.clientX, y: evento.clientY };
+    desenharGrafico();
+  });
+
+  svg.addEventListener("pointerup", () => {
+    arrastando = null;
+  });
+
+  svg.addEventListener("pointercancel", () => {
+    arrastando = null;
+  });
+
+  let espera = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      definirDimensoes();
+      desenharGrafico();
+    }, 150);
+  });
+}
+
+// fator < 1 aproxima; centro em coordenadas de dados
+function aplicarZoom(fator, centro = null) {
+  const { vista, limites } = grafico;
+  const meio = centro ?? {
+    x: (vista.xMin + vista.xMax) / 2,
+    y: (vista.yMin + vista.yMax) / 2,
+  };
+
+  const novo = {
+    xMin: meio.x + (vista.xMin - meio.x) * fator,
+    xMax: meio.x + (vista.xMax - meio.x) * fator,
+    yMin: meio.y + (vista.yMin - meio.y) * fator,
+    yMax: meio.y + (vista.yMax - meio.y) * fator,
+  };
+
+  if (novo.xMax - novo.xMin < 0.4 || novo.yMax - novo.yMin < 0.4) {
+    return;
+  }
+
+  grafico.vista = {
+    xMin: Math.max(novo.xMin, limites.xMin - 1),
+    xMax: Math.min(novo.xMax, limites.xMax + 1),
+    yMin: Math.max(novo.yMin, limites.yMin - 1),
+    yMax: Math.min(novo.yMax, limites.yMax + 1),
+  };
+  desenharGrafico();
+}
+
+function posicaoNoGrafico(evento) {
+  const { svg, vista, largura, altura, margem } = grafico;
+  const caixa = svg.getBoundingClientRect();
+  const xRelativo = ((evento.clientX - caixa.left) / caixa.width) * largura;
+  const yRelativo = ((evento.clientY - caixa.top) / caixa.height) * altura;
+
+  return {
+    x:
+      vista.xMin +
+      ((xRelativo - margem.esquerda) / (largura - margem.esquerda - margem.direita)) *
+        (vista.xMax - vista.xMin),
+    y:
+      vista.yMin +
+      ((altura - margem.baixo - yRelativo) / (altura - margem.topo - margem.baixo)) *
+        (vista.yMax - vista.yMin),
+  };
+}
+
+/* ---------- Matriz de confusão ---------- */
+
+function mostrarMatriz(info) {
+  const { rotulos, valores } = info.matriz_confusao;
+  const maior = Math.max(...valores.flat());
+
+  document.getElementById("resumo-teste").textContent =
+    `${info.total_teste} cédulas ficaram fora do treino e foram usadas só agora: ` +
+    `${valores[0][0] + valores[1][1]} respostas certas.`;
+
+  const linhas = valores
+    .map((linha, i) => {
+      const celulas = linha
+        .map((valor, j) => {
+          if (valor === 0) {
+            return '<td class="vazia">0</td>';
+          }
+          const acerto = i === j;
+          const intensidade = maior ? 0.14 + 0.5 * (valor / maior) : 0.14;
+          const fundo = acerto
+            ? `rgba(28, 107, 84, ${intensidade})`
+            : `rgba(168, 57, 46, ${intensidade})`;
+          return `<td style="background:${fundo}">${valor}</td>`;
+        })
+        .join("");
+      return `<tr><th scope="row">${rotulos[i]}</th>${celulas}</tr>`;
+    })
+    .join("");
+
+  document.getElementById("matriz").innerHTML = `
+    <thead>
+      <tr><td></td><th colspan="2" scope="colgroup">Previsto</th></tr>
+      <tr><td></td><th scope="col">${rotulos[0]}</th><th scope="col">${rotulos[1]}</th></tr>
+    </thead>
+    <tbody>${linhas}</tbody>`;
+
+  const metricas = [
+    ["Acurácia", info.metricas.acuracia, "acertos no total"],
+    ["Precisão (falsas)", info.metricas.precisao_falsas, "quando diz falsa, acerta"],
+    ["Recall (falsas)", info.metricas.recall_falsas, "das falsas, quantas acha"],
+    ["F1 (falsas)", info.metricas.f1_falsas, "equilíbrio dos dois"],
+  ];
+
+  document.getElementById("estatisticas").innerHTML = metricas
+    .map(
+      ([nome, valor, nota]) => `
+      <div class="estatistica">
+        <span class="estatistica-nome">${nome}</span>
+        <span class="estatistica-valor">${(valor * 100).toFixed(1).replace(".", ",")}%</span>
+        <span class="estatistica-nota">${nota}</span>
+      </div>`,
+    )
+    .join("");
+}
+
+/* ---------- Modelo ---------- */
+
+function mostrarModelo(info) {
+  const parametros = info.parametros ?? {};
+  const linhas = [
+    ["Algoritmo", info.algoritmo],
+    ["Vizinhos comparados", parametros.n_neighbors ?? "—"],
+    ["Padronização", parametros.padronizacao ?? "—"],
+    ["Cédulas de treino", info.total_treino],
+    ["Cédulas de teste", info.total_teste],
+  ];
+
+  document.getElementById("dados-modelo").innerHTML = linhas
+    .map(([nome, valor]) => `<div><dt>${nome}</dt><dd>${valor}</dd></div>`)
+    .join("");
+}
+
+/* ---------- Utilidades ---------- */
+
+function formatarNumero(valor) {
+  return Number(valor).toLocaleString("pt-BR", { maximumFractionDigits: 5 });
+}
+
+async function verificarEstadoDaApi() {
+  const estado = document.getElementById("estado-api");
+  const texto = document.getElementById("estado-api-texto");
+
+  try {
+    const saude = await buscarJson("/api/health");
+    estado.classList.add("no-ar");
+    texto.textContent = `API no ar · modelo ${saude.modelo_carregado}`;
+  } catch {
+    estado.classList.add("fora-do-ar");
+    texto.textContent = "API fora do ar — suba com uvicorn backend.main:app";
+  }
+}

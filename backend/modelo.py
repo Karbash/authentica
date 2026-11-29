@@ -27,13 +27,18 @@ class ClassificadorCedulas:
     O modelo é carregado uma única vez, quando a API inicia.
     """
 
-    def __init__(self, caminho_modelo: Path = ARQUIVO_MODELO) -> None:
+    def __init__(
+        self,
+        caminho_modelo: Path = ARQUIVO_MODELO,
+        treino: pd.DataFrame | None = None,
+    ) -> None:
         if not caminho_modelo.exists():
             raise FileNotFoundError(
                 f"Modelo não encontrado em {caminho_modelo}. "
                 "Coloque o arquivo authentica.joblib exportado pelo Colab nessa pasta."
             )
         self.modelo = joblib.load(caminho_modelo)
+        self.treino = treino
         self.algoritmo = self._ler_algoritmo()
         self.limites_de_distancia = self._ler_limites_de_distancia()
 
@@ -69,7 +74,7 @@ class ClassificadorCedulas:
             return {}
 
         entrada_padronizada = self.modelo[:-1].transform(entrada)
-        distancias, _ = final.kneighbors(entrada_padronizada)
+        distancias, indices = final.kneighbors(entrada_padronizada)
         distancia_media = float(np.mean(distancias[0]))
 
         total = len(distancias[0])
@@ -82,7 +87,26 @@ class ClassificadorCedulas:
             "vizinhos_falsas": falsas,
             "distancia_media": round(distancia_media, 4),
             "similaridade": self._rotulo_de_similaridade(distancia_media),
+            "vizinhos": self._dados_dos_vizinhos(indices[0], distancias[0]),
         }
+
+    def _dados_dos_vizinhos(self, indices, distancias) -> list[dict]:
+        """Coordenadas e classe de cada vizinho, para desenhar no gráfico."""
+        if self.treino is None:
+            return []
+
+        vizinhos = []
+        for posicao, distancia in zip(indices, distancias):
+            linha = self.treino.iloc[int(posicao)]
+            vizinhos.append(
+                {
+                    "variance": round(float(linha["variance"]), 3),
+                    "skewness": round(float(linha["skewness"]), 3),
+                    "classe": int(linha["class"]),
+                    "distancia": round(float(distancia), 4),
+                }
+            )
+        return vizinhos
 
     def _rotulo_de_similaridade(self, distancia: float) -> str | None:
         """Traduz a distância em alta, média ou baixa.

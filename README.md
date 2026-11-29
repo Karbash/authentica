@@ -107,6 +107,9 @@ Para parar o servidor, use `Ctrl+C`.
 | GET | `/api/health` | diz se a API está no ar e qual modelo está carregado |
 | GET | `/api/modelo/info` | mostra algoritmo, métricas e data do treino |
 | POST | `/api/predicoes` | classifica uma cédula |
+| GET | `/api/desempenho` | matriz de confusão e métricas no conjunto de teste |
+| GET | `/api/dados` | pontos do treino usados no gráfico |
+| GET | `/desempenho` | página "Como o modelo decidiu" |
 
 Exemplo de chamada:
 
@@ -139,6 +142,18 @@ Neste dataset as classes são bem separadas, então a probabilidade do modelo fi
 - `similaridade`: leitura em palavras — **alta** (distância até 0,098, que é a mediana do treino), **média** (até 0,170, o percentil 90) ou **baixa** (acima disso, cédula fora do padrão).
 
 Se a cédula recebida for muito diferente de tudo o que o modelo já viu, o `similaridade` sai **baixa** e a tela avisa que a resposta merece conferência — mesmo que a confiança diga 100%.
+
+## Página "Como o modelo decidiu"
+
+Depois de analisar uma cédula, o link **Ver como o modelo decidiu** abre `/desempenho`, que mostra:
+
+- **o gráfico das cédulas de treino** (variância × assimetria), com a cédula consultada destacada e linhas ligando às três vizinhas usadas na resposta. O gráfico abre já aproximado nelas, tem zoom nos botões (ou na roda do mouse) e pode ser arrastado;
+- **a lista das três mais parecidas**, com a classe e a distância de cada uma;
+- **a matriz de confusão** do conjunto de teste, com acertos na diagonal e os casos de falsificação que passariam como autêntica;
+- **as métricas** de acurácia, precisão, recall e F1 para a classe falsa;
+- **os dados do modelo**: KNN, 3 vizinhos, padronização, 1.097 cédulas de treino e 275 de teste.
+
+A consulta fica guardada na sessão do navegador (`sessionStorage`), por isso a página abre com os dados da última análise. Sem nenhuma análise, ela mostra os dados do modelo e um convite para classificar uma cédula.
 
 ## Notebook de treino
 

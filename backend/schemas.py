@@ -21,6 +21,15 @@ class CedulaEntrada(BaseModel):
     model_config = {"json_schema_extra": {"examples": [EXEMPLO_DE_CEDULA]}}
 
 
+class Vizinho(BaseModel):
+    """Uma das cédulas mais parecidas com a consultada."""
+
+    variance: float
+    skewness: float
+    classe: int = Field(description="0 = autêntica, 1 = falsa")
+    distancia: float = Field(description="Distância até a cédula consultada")
+
+
 class PredicaoSaida(BaseModel):
     """O que a API responde depois de olhar a cédula."""
 
@@ -51,4 +60,8 @@ class PredicaoSaida(BaseModel):
         default=None,
         description="Leitura da distância em palavras: alta, média ou baixa",
         examples=["alta"],
+    )
+    vizinhos: list[Vizinho] = Field(
+        default_factory=list,
+        description="As cédulas mais parecidas, para desenhar no gráfico",
     )
