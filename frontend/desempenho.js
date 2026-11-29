@@ -217,7 +217,7 @@ function prepararGrafico(pontos, analise, dados) {
   grafico.vista =
     parecida && grafico.vizinhos.length > 0 && !grafico.foraDaFaixa
       ? vistaNosVizinhos()
-      : { ...grafico.limites };
+      : vistaComConsulta();
 
   mostrarAviso();
   definirDimensoes();
@@ -237,9 +237,9 @@ function mostrarAviso() {
 
   if (grafico.foraDaFaixa) {
     aviso.innerHTML =
-      `Esta cédula está fora da área coberta pelas cédulas conhecidas no gráfico, ` +
-      `por isso o marcador aparece na borda. Use <strong>Minha cédula</strong> ` +
-      `para ver a posição dela em relação aos vizinhos.`;
+      `Esta cédula fica fora da faixa das cédulas conhecidas, então o gráfico ` +
+      `foi ampliado para mostrar a posição real dela. Use ` +
+      `<strong>Minha cédula</strong> para aproximar nos vizinhos.`;
     aviso.classList.remove("escondido");
     return;
   }
@@ -274,6 +274,27 @@ function definirDimensoes() {
   }
 
   grafico.svg.setAttribute("viewBox", `0 0 ${grafico.largura} ${grafico.altura}`);
+}
+
+// faixa das cédulas conhecidas, ampliada se preciso para a consulta caber na
+// posição real (sem prender o marcador em canto nenhum)
+function vistaComConsulta() {
+  const base = grafico.limites;
+  const ponto = grafico.pontoDaConsulta;
+
+  if (!ponto) {
+    return { ...base };
+  }
+
+  const folgaX = (base.xMax - base.xMin) * 0.05;
+  const folgaY = (base.yMax - base.yMin) * 0.05;
+
+  return {
+    xMin: Math.min(base.xMin, ponto.componente_1 - folgaX),
+    xMax: Math.max(base.xMax, ponto.componente_1 + folgaX),
+    yMin: Math.min(base.yMin, ponto.componente_2 - folgaY),
+    yMax: Math.max(base.yMax, ponto.componente_2 + folgaY),
+  };
 }
 
 function vistaNosVizinhos() {
@@ -354,21 +375,22 @@ function desenharGrafico() {
   });
 
   // linhas e vizinhos
+  // posição real da cédula: nada de prender no canto. Se ela estiver fora da
+  // área visível, não é desenhada e o aviso indica o botão "Minha cédula"
   let posicaoConsulta = null;
 
   if (consulta) {
-    // coordenadas da cédula, presas dentro da área desenhada
-    const limite = 10;
-    posicaoConsulta = {
-      x: Math.min(
-        Math.max(escalaX(consulta.componente_1), margem.esquerda + limite),
-        largura - margem.direita - limite,
-      ),
-      y: Math.min(
-        Math.max(escalaY(consulta.componente_2), margem.topo + limite),
-        altura - margem.baixo - limite,
-      ),
-    };
+    const x = escalaX(consulta.componente_1);
+    const y = escalaY(consulta.componente_2);
+    const dentro =
+      x >= margem.esquerda &&
+      x <= largura - margem.direita &&
+      y >= margem.topo &&
+      y <= altura - margem.baixo;
+
+    if (dentro) {
+      posicaoConsulta = { x, y };
+    }
   }
 
   if (posicaoConsulta) {
@@ -382,12 +404,23 @@ function desenharGrafico() {
       );
     });
 
-    vizinhos.forEach((vizinho) => {
+    // distância escrita ao lado de cada vizinho, alternando acima/abaixo para
+    // não encavalar quando dois ficam próximos
+    vizinhos.forEach((vizinho, indice) => {
       const cor = vizinho.classe === 0 ? CORES.autentica : CORES.falsa;
+      const cx = escalaX(vizinho.componente_1);
+      const cy = escalaY(vizinho.componente_2);
+      const deslocamentoY = indice % 2 === 0 ? -10 : 16;
+
       partes.push(
-        `<circle cx="${escalaX(vizinho.componente_1).toFixed(1)}" cy="${escalaY(
-          vizinho.componente_2,
-        ).toFixed(1)}" r="${raio + 3.5}" fill="#fff" stroke="${cor}" stroke-width="2.5" />`,
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${
+          raio + 3.5
+        }" fill="#fff" stroke="${cor}" stroke-width="2.5" />`,
+        `<text x="${(cx + 10).toFixed(1)}" y="${(cy + deslocamentoY).toFixed(1)}"
+          font-size="${largura < 560 ? 9 : 10}" fill="${CORES.texto}"
+          stroke="#ffffff" stroke-width="3" paint-order="stroke">
+          ${vizinho.distancia.toFixed(2).replace(".", ",")}
+        </text>`,
       );
     });
 
