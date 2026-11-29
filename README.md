@@ -147,7 +147,7 @@ Se a cédula recebida for muito diferente de tudo o que o modelo já viu, o `sim
 
 Depois de analisar uma cédula, o link **Ver como o modelo decidiu** abre `/desempenho`, que mostra:
 
-- **o gráfico das cédulas de treino** (variância × assimetria), com a cédula consultada destacada e linhas ligando às três vizinhas usadas na resposta. O gráfico abre já aproximado nelas, tem zoom nos botões (ou na roda do mouse) e pode ser arrastado;
+- **o gráfico das cédulas de treino** (variância × assimetria), com a cédula consultada destacada e linhas ligando às três vizinhas usadas na resposta. O gráfico abre já aproximado nelas, tem zoom nos botões (ou na roda do mouse) e pode ser arrastado. Os eixos mantêm a faixa real da base: se a cédula estiver fora dela, o marcador fica preso na borda, aparece um aviso com os valores mínimo e máximo das cédulas conhecidas, e o botão **Minha cédula** mostra a posição dela ao lado dos vizinhos;
 - **a lista das três mais parecidas**, com a classe e a distância de cada uma;
 - **a matriz de confusão** do conjunto de teste, com acertos na diagonal e os casos de falsificação que passariam como autêntica;
 - **as métricas** de acurácia, precisão, recall e F1 para a classe falsa;

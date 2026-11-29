@@ -141,28 +141,64 @@ function prepararGrafico(pontos, analise) {
   const xs = pontos.map((p) => p.variance);
   const ys = pontos.map((p) => p.skewness);
 
-  if (grafico.consulta) {
-    xs.push(grafico.consulta.variance);
-    ys.push(grafico.consulta.skewness);
-  }
-
-  const folgaX = (Math.max(...xs) - Math.min(...xs)) * 0.05 || 1;
-  const folgaY = (Math.max(...ys) - Math.min(...ys)) * 0.05 || 1;
-
-  grafico.limites = {
-    xMin: Math.min(...xs) - folgaX,
-    xMax: Math.max(...xs) + folgaX,
-    yMin: Math.min(...ys) - folgaY,
-    yMax: Math.max(...ys) + folgaY,
+  // faixa real das cédulas conhecidas (os eixos não se esticam para fora dela)
+  grafico.extremosDaBase = {
+    xMin: Math.min(...xs),
+    xMax: Math.max(...xs),
+    yMin: Math.min(...ys),
+    yMax: Math.max(...ys),
   };
 
-  // Abre já aproximada na consulta e nos vizinhos, que é o que interessa mostrar
-  grafico.vista =
-    grafico.vizinhos.length > 0 ? vistaNosVizinhos() : { ...grafico.limites };
+  const base = grafico.extremosDaBase;
+  const folgaX = (base.xMax - base.xMin) * 0.05 || 1;
+  const folgaY = (base.yMax - base.yMin) * 0.05 || 1;
 
+  grafico.limites = {
+    xMin: base.xMin - folgaX,
+    xMax: base.xMax + folgaX,
+    yMin: base.yMin - folgaY,
+    yMax: base.yMax + folgaY,
+  };
+
+  grafico.foraDaFaixa = grafico.consulta
+    ? grafico.consulta.variance < base.xMin ||
+      grafico.consulta.variance > base.xMax ||
+      grafico.consulta.skewness < base.yMin ||
+      grafico.consulta.skewness > base.yMax
+    : false;
+
+  // Abre aproximada na consulta só quando ela está dentro da faixa; fora dela o
+  // gráfico mantém a escala real e o marcador fica preso na borda
+  grafico.vista =
+    grafico.vizinhos.length > 0 && !grafico.foraDaFaixa
+      ? vistaNosVizinhos()
+      : { ...grafico.limites };
+
+  mostrarAvisoDeFaixa();
   definirDimensoes();
   ligarControles();
   desenharGrafico();
+}
+
+function mostrarAvisoDeFaixa() {
+  const aviso = document.getElementById("aviso-fora");
+
+  if (!grafico.foraDaFaixa || !grafico.consulta) {
+    aviso.classList.add("escondido");
+    return;
+  }
+
+  const base = grafico.extremosDaBase;
+  const { variance, skewness } = grafico.consulta;
+
+  aviso.innerHTML =
+    `Esta cédula tem variância ${formatarNumero(variance)} e assimetria ` +
+    `${formatarNumero(skewness)}. As cédulas conhecidas vão de ` +
+    `${formatarNumero(base.xMin)} a ${formatarNumero(base.xMax)} em variância e de ` +
+    `${formatarNumero(base.yMin)} a ${formatarNumero(base.yMax)} em assimetria, ` +
+    `por isso o marcador aparece na borda. Use <strong>Minha cédula</strong> ` +
+    `para ver a posição dela em relação aos vizinhos.`;
+  aviso.classList.remove("escondido");
 }
 
 // Deixa o gráfico mais alto no celular, onde a largura é pouca
@@ -254,9 +290,22 @@ function desenharGrafico() {
   });
 
   // linhas e vizinhos
-  const posicaoConsulta = consulta
-    ? { x: escalaX(consulta.variance), y: escalaY(consulta.skewness) }
-    : null;
+  let posicaoConsulta = null;
+
+  if (consulta) {
+    // coordenadas da cédula, presas dentro da área desenhada
+    const limite = 10;
+    posicaoConsulta = {
+      x: Math.min(
+        Math.max(escalaX(consulta.variance), margem.esquerda + limite),
+        largura - margem.direita - limite,
+      ),
+      y: Math.min(
+        Math.max(escalaY(consulta.skewness), margem.topo + limite),
+        altura - margem.baixo - limite,
+      ),
+    };
+  }
 
   if (posicaoConsulta) {
     vizinhos.forEach((vizinho) => {
@@ -285,6 +334,14 @@ function desenharGrafico() {
         L ${posicaoConsulta.x} ${posicaoConsulta.y + raioDiamante}
         L ${posicaoConsulta.x - raioDiamante} ${posicaoConsulta.y} Z"
         fill="#ffffff" stroke="${CORES.consulta}" stroke-width="2.5" />`,
+    );
+
+    const pertoDaDireita = posicaoConsulta.x > largura - margem.direita - 96;
+    partes.push(
+      `<text x="${posicaoConsulta.x + (pertoDaDireita ? -14 : 14)}"
+        y="${posicaoConsulta.y + 4}" text-anchor="${pertoDaDireita ? "end" : "start"}"
+        font-size="${largura < 560 ? 10 : 11}" font-weight="600"
+        fill="${CORES.consulta}">sua cédula</text>`,
     );
   }
 
@@ -319,8 +376,15 @@ function ligarControles() {
   document.getElementById("zoom-mais").addEventListener("click", () => aplicarZoom(0.7));
   document.getElementById("zoom-menos").addEventListener("click", () => aplicarZoom(1 / 0.7));
   document.getElementById("zoom-tudo").addEventListener("click", () => {
-    grafico.vista = { ...grafico.limites };
-    desenharGrafico();
+    aplicarVista({ ...grafico.limites });
+  });
+
+  const botaoMinhaCedula = document.getElementById("zoom-consulta");
+  botaoMinhaCedula.disabled = !grafico.consulta;
+  botaoMinhaCedula.addEventListener("click", () => {
+    if (grafico.consulta) {
+      aplicarVista(vistaNosVizinhos());
+    }
   });
 
   svg.addEventListener(
@@ -381,6 +445,21 @@ function ligarControles() {
       desenharGrafico();
     }, 150);
   });
+}
+
+// vista pedida, sem deixar sair muito da área dos dados
+function aplicarVista(nova) {
+  const { limites } = grafico;
+  const folgaX = (limites.xMax - limites.xMin) * 1.5;
+  const folgaY = (limites.yMax - limites.yMin) * 1.5;
+
+  grafico.vista = {
+    xMin: Math.max(nova.xMin, limites.xMin - folgaX),
+    xMax: Math.min(nova.xMax, limites.xMax + folgaX),
+    yMin: Math.max(nova.yMin, limites.yMin - folgaY),
+    yMax: Math.min(nova.yMax, limites.yMax + folgaY),
+  };
+  desenharGrafico();
 }
 
 // fator < 1 aproxima; centro em coordenadas de dados

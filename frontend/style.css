@@ -435,6 +435,17 @@ button.link:hover {
   color: var(--texto-suave);
 }
 
+.aviso {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--principal);
+  border-radius: 8px;
+  background: #f4f8f5;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--texto-suave);
+}
+
 .figura {
   margin: 14px 0 0;
 }
