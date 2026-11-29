@@ -137,6 +137,7 @@ function prepararGrafico(pontos, analise) {
   grafico.pontos = pontos;
   grafico.consulta = analise?.medidas ?? null;
   grafico.vizinhos = analise?.predicao?.vizinhos ?? [];
+  grafico.predicao = analise?.predicao ?? null;
 
   const xs = pontos.map((p) => p.variance);
   const ys = pontos.map((p) => p.skewness);
@@ -167,38 +168,59 @@ function prepararGrafico(pontos, analise) {
       grafico.consulta.skewness > base.yMax
     : false;
 
-  // Abre aproximada na consulta só quando ela está dentro da faixa; fora dela o
-  // gráfico mantém a escala real e o marcador fica preso na borda
+  // Aproxima na consulta só quando ela é parecida com as conhecidas; se for
+  // atípica (similaridade baixa) ou estiver fora da faixa, mostra a escala real
+  // — senão os eixos se esticam e a base vira uma faixa fina no meio do gráfico
+  const parecida =
+    grafico.predicao?.similaridade === "alta" ||
+    grafico.predicao?.similaridade === "média";
+
   grafico.vista =
-    grafico.vizinhos.length > 0 && !grafico.foraDaFaixa
+    parecida && grafico.vizinhos.length > 0 && !grafico.foraDaFaixa
       ? vistaNosVizinhos()
       : { ...grafico.limites };
 
-  mostrarAvisoDeFaixa();
+  mostrarAviso();
   definirDimensoes();
   ligarControles();
   desenharGrafico();
 }
 
-function mostrarAvisoDeFaixa() {
+function mostrarAviso() {
   const aviso = document.getElementById("aviso-fora");
+  const base = grafico.extremosDaBase;
+  const predicao = grafico.predicao;
 
-  if (!grafico.foraDaFaixa || !grafico.consulta) {
+  if (!grafico.consulta || !base) {
     aviso.classList.add("escondido");
     return;
   }
 
-  const base = grafico.extremosDaBase;
-  const { variance, skewness } = grafico.consulta;
+  if (grafico.foraDaFaixa) {
+    const { variance, skewness } = grafico.consulta;
+    aviso.innerHTML =
+      `Esta cédula tem variância ${formatarNumero(variance)} e assimetria ` +
+      `${formatarNumero(skewness)}. As cédulas conhecidas vão de ` +
+      `${formatarNumero(base.xMin)} a ${formatarNumero(base.xMax)} em variância e de ` +
+      `${formatarNumero(base.yMin)} a ${formatarNumero(base.yMax)} em assimetria, ` +
+      `por isso o marcador aparece na borda.`;
+    aviso.classList.remove("escondido");
+    return;
+  }
 
-  aviso.innerHTML =
-    `Esta cédula tem variância ${formatarNumero(variance)} e assimetria ` +
-    `${formatarNumero(skewness)}. As cédulas conhecidas vão de ` +
-    `${formatarNumero(base.xMin)} a ${formatarNumero(base.xMax)} em variância e de ` +
-    `${formatarNumero(base.yMin)} a ${formatarNumero(base.yMax)} em assimetria, ` +
-    `por isso o marcador aparece na borda. Use <strong>Minha cédula</strong> ` +
-    `para ver a posição dela em relação aos vizinhos.`;
-  aviso.classList.remove("escondido");
+  if (predicao?.similaridade === "baixa") {
+    const vizinho = predicao.vizinhos?.[0];
+    aviso.innerHTML =
+      `Esta cédula está longe das conhecidas: a mais parecida está a ` +
+      `${formatarNumero(vizinho?.distancia ?? 0)} de distância ` +
+      `(similaridade baixa). O gráfico fica na escala completa para a base ` +
+      `não virar uma faixa fina — use <strong>Minha cédula</strong> para ` +
+      `aproximar nos vizinhos.`;
+    aviso.classList.remove("escondido");
+    return;
+  }
+
+  aviso.classList.add("escondido");
 }
 
 // Deixa o gráfico mais alto no celular, onde a largura é pouca
@@ -223,9 +245,14 @@ function vistaNosVizinhos() {
   const xs = pontosDaVista.map((p) => p.variance);
   const ys = pontosDaVista.map((p) => p.skewness);
 
-  // largura mínima para não virar um zoom exagerado quando tudo está no mesmo ponto
-  const largura = Math.max((Math.max(...xs) - Math.min(...xs)) * 1.2, 1.2);
-  const altura = Math.max((Math.max(...ys) - Math.min(...ys)) * 2.2, 1.2);
+  const base = grafico.extremosDaBase;
+  const larguraBase = base.xMax - base.xMin;
+  const alturaBase = base.yMax - base.yMin;
+
+  // margem proporcional, com piso em 18% da base: sem exagerar no zoom nem
+  // deixando a vista enorme quando a cédula está longe dos vizinhos
+  const largura = Math.max((Math.max(...xs) - Math.min(...xs)) * 0.6, larguraBase * 0.06);
+  const altura = Math.max((Math.max(...ys) - Math.min(...ys)) * 0.6, alturaBase * 0.06);
   const centroX = (Math.max(...xs) + Math.min(...xs)) / 2;
   const centroY = (Math.max(...ys) + Math.min(...ys)) / 2;
 
@@ -338,10 +365,11 @@ function desenharGrafico() {
 
     const pertoDaDireita = posicaoConsulta.x > largura - margem.direita - 96;
     partes.push(
-      `<text x="${posicaoConsulta.x + (pertoDaDireita ? -14 : 14)}"
+      `<text x="${posicaoConsulta.x + (pertoDaDireita ? -18 : 18)}"
         y="${posicaoConsulta.y + 4}" text-anchor="${pertoDaDireita ? "end" : "start"}"
         font-size="${largura < 560 ? 10 : 11}" font-weight="600"
-        fill="${CORES.consulta}">sua cédula</text>`,
+        fill="${CORES.consulta}" stroke="#ffffff" stroke-width="3"
+        paint-order="stroke">sua cédula</text>`,
     );
   }
 
