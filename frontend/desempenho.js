@@ -321,7 +321,33 @@ function vistaNosVizinhos() {
   };
 }
 
+// mesma escala nos dois eixos: sem isso um ponto parece perto só porque o eixo
+// vertical está comprimido
+function igualarEscala(vista) {
+  const larguraUtil = grafico.largura - grafico.margem.esquerda - grafico.margem.direita;
+  const alturaUtil = grafico.altura - grafico.margem.topo - grafico.margem.baixo;
+
+  const unidadesPorPixel = Math.max(
+    (vista.xMax - vista.xMin) / larguraUtil,
+    (vista.yMax - vista.yMin) / alturaUtil,
+  );
+
+  const centroX = (vista.xMin + vista.xMax) / 2;
+  const centroY = (vista.yMin + vista.yMax) / 2;
+  const meiaLargura = (unidadesPorPixel * larguraUtil) / 2;
+  const meiaAltura = (unidadesPorPixel * alturaUtil) / 2;
+
+  return {
+    xMin: centroX - meiaLargura,
+    xMax: centroX + meiaLargura,
+    yMin: centroY - meiaAltura,
+    yMax: centroY + meiaAltura,
+  };
+}
+
 function desenharGrafico() {
+  grafico.vista = igualarEscala(grafico.vista);
+
   const { svg, pontos, vizinhos, vista, largura, altura, margem } = grafico;
   const consulta = grafico.pontoDaConsulta;
 
