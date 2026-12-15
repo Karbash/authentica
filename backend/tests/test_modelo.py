@@ -8,18 +8,15 @@ conjunto de teste) com uma folga, porque números perfeitos podem ser apenas
 sorte com este dataset pequeno.
 """
 
-from pathlib import Path
-
 import joblib
 import pandas as pd
 import pytest
 from sklearn.metrics import accuracy_score, f1_score, recall_score
 
 # O teste usa o mesmo arquivo que a API carrega (um lugar só para mudar)
-from backend.modelo import ARQUIVO_MODELO, COLUNAS_ENTRADA
+from backend.modelo import ARQUIVO_MODELO, COLUNAS_ENTRADA, PASTA_MODELO
 
-RAIZ = Path(__file__).resolve().parents[2]
-ARQUIVO_DADOS_TESTE = RAIZ / "models" / "dados_teste.csv"
+ARQUIVO_DADOS_TESTE = PASTA_MODELO / "dados_teste.csv"
 
 COLUNA_ALVO = "class"
 
